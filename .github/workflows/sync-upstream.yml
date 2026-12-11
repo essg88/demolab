@@ -1,0 +1,33 @@
+name: Sync fork with upstream
+
+on:
+  schedule:
+    - cron: "0 8 * * *"   # daily 08:00 UTC (3:00 AM ET)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync main from google-gemini/demolab
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh api --method POST "repos/${GITHUB_REPOSITORY}/merge-upstream" \
+               -f branch=main --jq '.merge_type + ": " + .message'; then
+            exit 0
+          fi
+          echo "merge-upstream failed; falling back to git merge"
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+          cd repo
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/google-gemini/demolab.git
+          git fetch upstream main
+          git checkout main
+          git merge upstream/main --no-edit
+          git push origin main
